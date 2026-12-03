@@ -519,13 +519,15 @@ html,body{height:100%;height:100dvh}
 .rotate{cursor:pointer}
 .inapp{width:100%;padding:8px 12px;border-radius:12px;background:rgba(16,20,62,.82);border:1px solid var(--line);text-align:center}
 .inapp p{margin:0 0 6px;font-size:.82rem;line-height:1.5;color:var(--muted)}
-/* ==== 세로 화면판 ====
-   휴대폰을 세로로 들고 보는 그림책. 휴대폰에서는 화면 전체, 컴퓨터에서는 가운데 세로 화면. */
+/* ==== 세로·가로 자동 전환 ====
+   화면이 세로면 세로 그림책(혼자 보기), 가로면 넓은 가로 그림책(함께 보기). 휴대폰을 돌리면 바로 바뀜.
+   예전 '가로로 돌려 주세요' 가림막은 쓰지 않음. */
+.rotate,.fsHint{display:none!important}
+@media (orientation:portrait){
 #app{width:min(100vw,60vh);height:100vh}
 @supports (height:100dvh){#app{width:min(100vw,60dvh);height:100dvh}}
 :fullscreen #app,:-webkit-full-screen #app{width:min(100vw,60vh);height:100vh}
 :root{--tz:31%}
-.rotate,.fsHint{display:none!important}
 .narr,.narr.adv{width:calc(100% - 36px);font-size:clamp(1rem,4.6vw,1.32rem)}
 .narr .tipl{font-size:clamp(.78rem,3.4vw,.9rem)}
 .top{gap:6px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
@@ -534,6 +536,18 @@ html,body{height:100%;height:100dvh}
 @media (max-width:400px){.dots{display:none}}
 .toast{top:50px}
 .start .start-in{max-width:340px}
+}
+/* 시작 화면: 돌리기 안내(터치 화면에서만), 만든 사람 표시 */
+.start .rothint{display:none;margin:0;font-size:.8rem;line-height:1.5;color:var(--muted)}
+.rothint .ico{display:inline-block;margin-right:5px;animation:rhint 3s ease-in-out infinite}
+@keyframes rhint{0%,30%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (pointer:coarse){.start .rothint{display:block}}
+.rothint .ls{display:none}
+@media (orientation:landscape){.rothint .pt{display:none}.rothint .ls{display:inline}}
+.start .credit{margin:0;font-size:.82rem;color:var(--muted);letter-spacing:.01em}
+/* 마무리 카드 '메리 크리스마스!'는 한 줄로 */
+#card h1{white-space:nowrap;font-size:clamp(1.6rem,9vw,2.3rem)}
+@media (orientation:landscape){#card h1{font-size:clamp(1.6rem,min(9vw,8vh),2.8rem)}}
 /* ==== 휴대폰 가벼운 모드 (터치 화면에서만) ====
    렉의 주된 원인: 화면 전체 종이 질감의 색 섞기(soft-light), 큰 하늘·땅 도형의 흐린 그림자(SVG 필터),
    반투명 흐림 배경, 끝없이 반복되는 배경 애니메이션. 휴대폰에서는 이것들을 가볍게 바꿈. 컴퓨터는 그대로. */
@@ -590,6 +604,8 @@ html,body{height:100%;height:100dvh}
     </div>
     <input id="kidName" class="nameinput" type="text" maxlength="10" placeholder="아이 이름" autocomplete="off" aria-label="아이 이름">
     <button class="btn" id="go" type="button">이야기 시작하기</button>
+    <p class="rothint"><span class="ico" aria-hidden="true">📱</span><span class="pt">휴대폰을 가로로 돌리면 넓은 화면으로 볼 수 있어요</span><span class="ls">휴대폰을 세로로 세우면 세로 화면으로 바뀌어요</span></p>
+    <p class="credit">글·그림 박지희 · 감리교신학대학교 기독교교육학회</p>
     <div class="inapp" id="inapp" hidden><p>지금은 앱 안의 브라우저라 위아래 메뉴가 보여요.<br>사파리·크롬에서 열면 화면을 더 크게 볼 수 있어요.</p><button class="ib" id="openExt" type="button">사파리·크롬으로 열기</button></div>
   </div>
 </div>
@@ -1208,14 +1224,18 @@ order.forEach(()=>dotsEl.appendChild(document.createElement('i')));
 
 new MutationObserver(magiPose).observe(svg,{subtree:true,attributes:true,attributeFilter:['class']});
 /* 세로 화면에서 장면마다 보여 줄 가로 범위 [왼쪽 x, 너비] */
+const isPortrait=()=>{try{return matchMedia('(orientation: portrait)').matches}catch(e){return innerHeight>innerWidth}};
 const PV={1:[10,390],2:[50,350],3:[0,455],4:[-90,560],5:[-40,470],6:[60,400],7:[10,500],8:[10,380]};
+function setView(){if(!sc)return;const v=(isPortrait()&&PV[sc.id])||[0,400];svg.setAttribute('viewBox',v[0]+' 0 '+v[1]+' 300')}
+/* 휴대폰을 돌리면 그림 보기 범위도 바로 바꿈 */
+try{matchMedia('(orientation: portrait)').addEventListener('change',()=>{setView();if(typeof placeSay==='function')requestAnimationFrame(placeSay)})}catch(e){addEventListener('resize',setView)}
 function startScene(k){
   oi=k;sc=order[k];leaving=false;
   timers.forEach(clearTimeout);timers=[];rafs.forEach(cancelAnimationFrame);rafs.clear();
   act=null;ptr=null;ended=false;VOL=sc.quiet?.5:1;sc.st={};
   paintBg();verseEl.hidden=true;
   svg.setAttribute('class','');svg.setAttribute('data-s',String(sc.id));
-  {const v=PV[sc.id]||[0,400];svg.setAttribute('viewBox',v[0]+' 0 '+v[1]+' 300')}
+  setView();
   svg.innerHTML=DEFS+sc.draw(sc.st);
   refEl.textContent=sc.ref;
   cur=null;sayCur=null;narrEl.hidden=true;bubEl.hidden=true;sayEl.hidden=true;tlEl.classList.remove('clear');setAdv(false);setTip('');bgmLevel();
@@ -1346,7 +1366,7 @@ $('cardStarSvg').innerHTML=(DEFS+starChar(0,0,16,'cardStar')).replace(/id="([\w-
 const isTouch=()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}};
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 const fsOK=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
-function lockLand(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch(e){}}
+function lockLand(){} /* 방향 고정 안 함: 휴대폰을 돌리면 세로·가로가 바뀜 */
 function goFull(){if(fsEl()||!fsOK()){lockLand();return}const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
   try{const r=rq.call(el,{navigationUI:'hide'});if(r&&r.then)r.then(lockLand).catch(()=>{});else lockLand()}catch(e){}}
 function exitFull(){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
